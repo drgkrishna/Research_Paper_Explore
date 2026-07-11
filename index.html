@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Research Companion AI</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.6;
+    background: #f7f8fa; color: #1f2328;
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header {
+    background: #fff; border-bottom: 1px solid #e5e7eb;
+    padding: 0 24px; display: flex; align-items: center; gap: 12px; height: 54px;
+  }
+  header .logo {
+    width: 32px; height: 32px; background: #3b82d4; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  header h1 { font-size: 15px; font-weight: 600; }
+  header .badge {
+    font-size: 11px; background: #eef2fb; color: #3b82d4;
+    border: 1px solid #c7d7f5; border-radius: 12px; padding: 2px 8px; font-weight: 500;
+  }
+  .layout { display: grid; grid-template-columns: 270px 1fr; flex: 1; overflow: hidden; height: calc(100vh - 54px); }
+
+  /* Sidebar */
+  .sidebar {
+    background: #fff; border-right: 1px solid #e5e7eb;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sidebar-title {
+    padding: 14px 16px; border-bottom: 1px solid #e5e7eb;
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: #57606a;
+  }
+  .upload-zone {
+    margin: 14px; border: 2px dashed #c8d6e5; border-radius: 10px;
+    padding: 18px 12px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s; background: #f7f8fa;
+  }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: #3b82d4; background: #eef2fb; }
+  .upload-zone .up-icon {
+    width: 34px; height: 34px; background: #eef2fb; border-radius: 8px;
+    margin: 0 auto 8px; display: flex; align-items: center; justify-content: center;
+  }
+  .upload-zone p { font-size: 12px; color: #57606a; }
+  .upload-zone strong { color: #3b82d4; }
+  .upload-zone .hint { font-size: 11px; color: #8b949e; margin-top: 3px; }
+  #fileInput { display: none; }
+
+  .paper-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+  .empty-msg { text-align: center; padding: 20px; font-size: 12px; color: #8b949e; }
+  .paper-item {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 9px 8px; border-radius: 8px; cursor: pointer; transition: background .12s;
+  }
+  .paper-item:hover { background: #f7f8fa; }
+  .paper-item.active { background: #eef2fb; }
+  .pdf-badge {
+    width: 28px; height: 34px; background: #fff0f0; border: 1px solid #fecaca;
+    border-radius: 5px; flex-shrink: 0; display: flex; align-items: center;
+    justify-content: center; font-size: 8px; font-weight: 700; color: #dc2626;
+  }
+  .paper-meta { flex: 1; min-width: 0; }
+  .paper-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .paper-size { font-size: 11px; color: #8b949e; }
+  .rm-btn {
+    background: none; border: none; color: #8b949e; cursor: pointer;
+    font-size: 13px; padding: 2px 4px; border-radius: 4px; opacity: 0; transition: opacity .12s, color .12s;
+  }
+  .paper-item:hover .rm-btn { opacity: 1; }
+  .rm-btn:hover { color: #dc2626; }
+
+  .compare-bar { padding: 10px 14px; border-top: 1px solid #e5e7eb; }
+  .compare-btn {
+    width: 100%; padding: 8px; background: #7c5cd8; color: #fff;
+    border: none; border-radius: 7px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background .15s;
+  }
+  .compare-btn:hover:not(:disabled) { background: #6d4ec2; }
+  .compare-btn:disabled { background: #c4b5fd; cursor: not-allowed; }
+
+  /* Main */
+  .main { display: flex; flex-direction: column; overflow: hidden; }
+  .tabs {
+    display: flex; gap: 2px; padding: 11px 22px 0;
+    background: #fff; border-bottom: 1px solid #e5e7eb;
+  }
+  .tab {
+    padding: 7px 15px; font-size: 13px; font-weight: 500; color: #57606a;
+    border: none; background: none; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: color .12s, border-color .12s; border-radius: 4px 4px 0 0;
+  }
+  .tab:hover { color: #1f2328; }
+  .tab.active { color: #3b82d4; border-bottom-color: #3b82d4; }
+
+  .content { flex: 1; overflow-y: auto; padding: 22px; }
+
+  /* Welcome */
+  .welcome { max-width: 520px; margin: 50px auto; text-align: center; }
+  .welcome .w-icon {
+    width: 60px; height: 60px; background: #eef2fb; border-radius: 14px;
+    margin: 0 auto 18px; display: flex; align-items: center; justify-content: center;
+  }
+  .welcome h2 { font-size: 19px; font-weight: 600; margin-bottom: 7px; }
+  .welcome p { color: #57606a; margin-bottom: 24px; }
+  .feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; text-align: left; }
+  .feat-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px 13px; }
+  .feat-card .ft { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  .feat-card .fd { font-size: 11px; color: #57606a; }
+
+  /* Cards */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 880px; }
+  .full { grid-column: 1 / -1; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+  .card-head {
+    display: flex; align-items: center; gap: 8px; padding: 11px 15px;
+    border-bottom: 1px solid #e5e7eb; background: #f7f8fa;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .card-head h3 { font-size: 13px; font-weight: 600; }
+  .card-body { padding: 13px 15px; font-size: 13px; }
+  ul.bl { padding-left: 17px; }
+  ul.bl li { margin-bottom: 4px; font-size: 13px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag {
+    background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 12px;
+    padding: 2px 9px; font-size: 11px; color: #57606a;
+  }
+  .tag.blue { background: #eef2fb; border-color: #c7d7f5; color: #3b82d4; }
+  .tag.purple { background: #f3f0ff; border-color: #d4c5f9; color: #7c5cd8; }
+
+  /* Table */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .tbl th { background: #f7f8fa; border: 1px solid #e5e7eb; padding: 7px 10px; text-align: left; font-weight: 600; color: #57606a; }
+  .tbl td { border: 1px solid #e5e7eb; padding: 7px 10px; }
+  .tbl tr:nth-child(even) td { background: #f7f8fa; }
+  .pos { color: #22c55e; font-weight: 600; }
+  .neg { color: #3b82d4; font-weight: 600; }
+
+  /* Q&A */
+  .qa-wrap { max-width: 700px; }
+  .qa-row { display: flex; gap: 7px; margin-bottom: 18px; }
+  .qa-row input {
+    flex: 1; padding: 8px 11px; border: 1px solid #e5e7eb; border-radius: 7px;
+    font-size: 13px; outline: none; transition: border-color .15s;
+  }
+  .qa-row input:focus { border-color: #3b82d4; }
+  .qa-row button {
+    padding: 8px 16px; background: #3b82d4; color: #fff; border: none;
+    border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s;
+  }
+  .qa-row button:hover:not(:disabled) { background: #2f6dbf; }
+  .qa-row button:disabled { background: #93c5fd; cursor: not-allowed; }
+  .qa-thread { display: flex; flex-direction: column; gap: 12px; }
+  .bubble { padding: 11px 13px; border-radius: 8px; font-size: 13px; line-height: 1.6; }
+  .bubble.user { background: #eef2fb; border: 1px solid #c7d7f5; align-self: flex-end; max-width: 80%; color: #1a3a6b; }
+  .bubble.ai { background: #fff; border: 1px solid #e5e7eb; align-self: flex-start; max-width: 95%; white-space: pre-wrap; }
+  .bubble .blabel { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin-bottom: 4px; color: #8b949e; }
+
+  /* Compare */
+  .cmp-wrap { overflow-x: auto; }
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 560px; }
+  .cmp-table th { background: #f7f8fa; border: 1px solid #e5e7eb; padding: 9px 12px; text-align: left; font-weight: 600; }
+  .cmp-table td { border: 1px solid #e5e7eb; padding: 9px 12px; vertical-align: top; }
+  .cmp-table .rl { background: #f7f8fa; font-weight: 500; color: #57606a; width: 130px; }
+  .synthesis { margin-top: 20px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.7; max-width: 860px; }
+  .synthesis h3 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #3b82d4; }
+
+  /* Lit review */
+  .lit { max-width: 700px; font-size: 13px; line-height: 1.75; }
+  .lit h2 { font-size: 16px; font-weight: 600; margin: 18px 0 7px; }
+  .lit h3 { font-size: 13px; font-weight: 600; margin: 13px 0 4px; color: #3b82d4; }
+  .lit p { margin-bottom: 9px; }
+  .lit .cite { color: #7c5cd8; font-weight: 500; }
+
+  /* Status */
+  .status-bar {
+    display: flex; align-items: center; gap: 7px; padding: 9px 22px;
+    background: #fff; border-top: 1px solid #e5e7eb; font-size: 12px; color: #57606a;
+  }
+  .sdot { width: 7px; height: 7px; border-radius: 50%; background: #8b949e; }
+  .sdot.ok { background: #22c55e; }
+  .sdot.busy { background: #f59e0b; animation: blink 1s infinite; }
+  .sdot.err { background: #ef4444; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  /* Error */
+  .err-box { background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px; padding: 12px 16px; color: #b91c1c; font-size: 13px; margin-bottom: 14px; }
+
+  /* Spinner overlay inside card */
+  .spinner-wrap { display: flex; align-items: center; gap: 10px; padding: 20px; color: #57606a; font-size: 13px; }
+  .spinner { width: 18px; height: 18px; border: 2px solid #e5e7eb; border-top-color: #3b82d4; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Notification */
+  .notif {
+    position: fixed; bottom: 20px; right: 20px; background: #1f2328; color: #fff;
+    padding: 10px 15px; border-radius: 8px; font-size: 13px;
+    opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s;
+    pointer-events: none; z-index: 999;
+  }
+  .notif.show { opacity: 1; transform: translateY(0); }
+
+  footer { text-align: center; font-size: 12px; color: #8b949e; padding: 12px; border-top: 1px solid #e5e7eb; background: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      <line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/>
+    </svg>
+  </div>
+  <h1>Research Companion AI</h1>
+  <span class="badge">Powered by GPT-4o mini</span>
+</header>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-title">Uploaded Papers</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".pdf" multiple />
+      <div class="up-icon">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#3b82d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+          <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+        </svg>
+      </div>
+      <p><strong>Click to upload</strong> or drag &amp; drop</p>
+      <p class="hint">PDF only &bull; up to 20 MB</p>
+    </div>
+    <div class="paper-list" id="paperList">
+      <div class="empty-msg">No papers uploaded yet.</div>
+    </div>
+    <div class="compare-bar">
+      <button class="compare-btn" id="compareBtn" disabled>Compare Papers</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="tabs">
+      <button class="tab active" data-tab="analysis">Analysis</button>
+      <button class="tab" data-tab="qa">Q &amp; A</button>
+      <button class="tab" data-tab="compare">Compare</button>
+      <button class="tab" data-tab="litreview">Literature Review</button>
+    </div>
+    <div class="content" id="content"></div>
+    <div class="status-bar">
+      <div class="sdot" id="sdot"></div>
+      <span id="stext">Ready — upload a PDF to start</span>
+    </div>
+  </div>
+</div>
+
+<div class="notif" id="notif"></div>
+<footer>Made with IBM Bob</footer>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+const S = { papers: [], active: null, tab: 'analysis', qa: [], comparing: false };
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmt = b => b < 1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(1)+' MB';
+function notify(msg) {
+  const n = $('notif'); n.textContent = msg; n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), 2800);
+}
+function setStatus(type, text) {
+  $('sdot').className = 'sdot ' + type; $('stext').textContent = text;
+}
+
+// ── API calls ─────────────────────────────────────────────────────────────────
+async function apiUpload(file) {
+  const fd = new FormData(); fd.append('file', file);
+  const r = await fetch('/upload', { method: 'POST', body: fd });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Upload failed'); }
+  return r.json();
+}
+async function apiAsk(filename, question) {
+  const r = await fetch('/ask', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ filename, question })
+  });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Request failed'); }
+  return r.json();
+}
+async function apiCompare(filenames) {
+  const r = await fetch('/compare', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ filenames })
+  });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Compare failed'); }
+  return r.json();
+}
+
+// ── Render: Analysis ──────────────────────────────────────────────────────────
+function renderAnalysis(a) {
+  const metricsRows = (a.metrics || []).map(m =>
+    `<tr><td>${m.metric||''}</td><td><strong>${m.proposed||'N/A'}</strong></td><td>${m.baseline||'N/A'}</td>
+     <td class="${(m.delta||'').startsWith('+') ? 'pos' : 'neg'}">${m.delta||'N/A'}</td></tr>`
+  ).join('') || '<tr><td colspan="4" style="color:#8b949e">Not reported in the paper.</td></tr>';
+
+  return `<div class="grid">
+    <div class="card full"><div class="card-head"><div class="dot" style="background:#3b82d4"></div><h3>Summary</h3></div>
+      <div class="card-body">${a.summary||'Not reported.'}</div></div>
+    <div class="card"><div class="card-head"><div class="dot" style="background:#7c5cd8"></div><h3>Research Objective</h3></div>
+      <div class="card-body">${a.objective||'Not reported.'}</div></div>
+    <div class="card"><div class="card-head"><div class="dot" style="background:#22c55e"></div><h3>Methodology</h3></div>
+      <div class="card-body"><ul class="bl">${(a.methodology||[]).map(m=>`<li>${m}</li>`).join('')||'<li>Not reported.</li>'}</ul></div></div>
+    <div class="card"><div class="card-head"><div class="dot" style="background:#f59e0b"></div><h3>Datasets</h3></div>
+      <div class="card-body"><div class="tags">${(a.datasets||[]).map(d=>`<span class="tag blue">${d}</span>`).join('')||'<span style="color:#8b949e;font-size:12px">Not reported.</span>'}</div></div></div>
+    <div class="card"><div class="card-head"><div class="dot" style="background:#ef4444"></div><h3>Algorithms &amp; Models</h3></div>
+      <div class="card-body"><div class="tags">${(a.algorithms||[]).map(al=>`<span class="tag purple">${al}</span>`).join('')||'<span style="color:#8b949e;font-size:12px">Not reported.</span>'}</div></div></div>
+    <div class="card full"><div class="card-head"><div class="dot" style="background:#3b82d4"></div><h3>Evaluation Metrics &amp; Results</h3></div>
+      <div class="card-body"><table class="tbl"><thead><tr><th>Metric</th><th>Proposed</th><th>Baseline</th><th>Delta</th></tr></thead><tbody>${metricsRows}</tbody></table></div></div>
+    <div class="card"><div class="card-head"><div class="dot" style="background:#f59e0b"></div><h3>Limitations</h3></div>
+      <div class="card-body"><ul class="bl">${(a.limitations||[]).map(l=>`<li>${l}</li>`).join('')||'<li>Not reported.</li>'}</ul></div></div>
+    <div class="card"><div class="card-head"><div class="dot" style="background:#22c55e"></div><h3>Conclusions</h3></div>
+      <div class="card-body">${a.conclusions||'Not reported.'}</div></div>
+    <div class="card full"><div class="card-head"><div class="dot" style="background:#7c5cd8"></div><h3>Future Research Directions</h3></div>
+      <div class="card-body"><ul class="bl">${(a.future||[]).map(f=>`<li>${f}</li>`).join('')||'<li>Not reported.</li>'}</ul></div></div>
+  </div>`;
+}
+
+// ── Render: Q&A ───────────────────────────────────────────────────────────────
+function renderQA() {
+  const dis = !S.active ? 'disabled' : '';
+  const ph  = S.active ? 'Ask a question about the paper…' : 'Upload a paper first…';
+  const bubbles = S.qa.map(m =>
+    `<div class="bubble ${m.role}"><div class="blabel">${m.role==='user'?'You':'Research Companion AI'}</div>${m.text}</div>`
+  ).join('');
+  return `<div class="qa-wrap">
+    <div class="qa-row">
+      <input id="qaIn" type="text" placeholder="${ph}" ${dis} />
+      <button id="qaBtn" ${dis}>Ask</button>
+    </div>
+    <div class="qa-thread" id="qaThread">
+      ${bubbles || '<p style="color:#8b949e;font-size:13px">Your questions will appear here.</p>'}
+    </div>
+  </div>`;
+}
+
+// ── Render: Compare ───────────────────────────────────────────────────────────
+function renderCompare(cmp) {
+  if (S.papers.length < 2)
+    return `<div class="welcome" style="margin-top:40px"><p style="color:#57606a">Upload at least 2 papers to compare.</p></div>`;
+  if (!cmp)
+    return `<div class="spinner-wrap"><div class="spinner"></div>Generating comparison…</div>`;
+
+  const headers = S.papers.map(p => `<th>${p.analysis.title || p.name}</th>`).join('');
+  const attrRows = [
+    ['Objective',   p => p.analysis.objective||'—'],
+    ['Methodology', p => (p.analysis.methodology||[]).slice(0,2).join('; ')||'—'],
+    ['Datasets',    p => (p.analysis.datasets||[]).join(', ')||'—'],
+    ['Algorithms',  p => (p.analysis.algorithms||[]).slice(0,3).join(', ')||'—'],
+    ['Top Metric',  p => (p.analysis.metrics||[])[0]?.proposed||'—'],
+    ['Limitation',  p => (p.analysis.limitations||[])[0]||'—'],
+  ].map(([label, fn]) =>
+    `<tr><td class="rl">${label}</td>${S.papers.map(p=>`<td>${fn(p)}</td>`).join('')}</tr>`
+  ).join('');
+
+  return `<div class="cmp-wrap">
+    <table class="cmp-table"><thead><tr><th>Attribute</th>${headers}</tr></thead><tbody>${attrRows}</tbody></table>
+  </div>
+  <div class="synthesis">
+    <h3>AI Synthesis</h3>
+    <p><strong>Common Themes:</strong> ${cmp.themes||'—'}</p>
+    <p><strong>Key Differences:</strong> ${cmp.differences||'—'}</p>
+    <p><strong>Best Performing:</strong> ${cmp.best_performing||'—'}</p>
+    <p><strong>Overall:</strong> ${cmp.synthesis||'—'}</p>
+  </div>`;
+}
+
+// ── Render: Lit Review ────────────────────────────────────────────────────────
+function renderLitReview() {
+  if (!S.papers.length)
+    return `<div class="welcome" style="margin-top:40px"><p style="color:#57606a">Upload at least one paper to generate a literature review.</p></div>`;
+  const year = new Date().getFullYear();
+  const cites = S.papers.map((_,i) => `<span class="cite">[${i+1}]</span>`);
+  return `<div class="lit">
+    <h2>Literature Review</h2>
+    <p>This review synthesises ${S.papers.length} paper${S.papers.length>1?'s':''} covering the domains addressed in the uploaded documents.</p>
+    <h3>1. Overview of Contributions</h3>
+    ${S.papers.map((p,i) => `<p>${cites[i]} <strong>${p.analysis.title||p.name}</strong> — ${(p.analysis.summary||'').slice(0,200)}…</p>`).join('')}
+    <h3>2. Methodological Approaches</h3>
+    <p>${S.papers.map((p,i) => `${cites[i]} employs ${(p.analysis.methodology||['a custom approach'])[0].toLowerCase()}`).join('; ')}.</p>
+    <h3>3. Datasets &amp; Benchmarks</h3>
+    <p>Datasets referenced across the corpus: ${[...new Set(S.papers.flatMap(p=>p.analysis.datasets||[]))].map(d=>`<strong>${d}</strong>`).join(', ')||'Not reported'}.</p>
+    <h3>4. Results</h3>
+    <p>${S.papers.map((p,i) => `${cites[i]} reports ${(p.analysis.metrics||[])[0]?.proposed||'results not specified'} on the primary metric`).join('; ')}.</p>
+    <h3>5. Limitations &amp; Future Work</h3>
+    <p>${[...new Set(S.papers.flatMap(p=>p.analysis.limitations||[]))].slice(0,3).join(' ')}</p>
+    <h3>References</h3>
+    ${S.papers.map((p,i) => `<p>${cites[i]} ${p.analysis.title||p.name}. Uploaded document, ${year}.</p>`).join('')}
+  </div>`;
+}
+
+// ── Main paint ────────────────────────────────────────────────────────────────
+let compareCache = null;
+
+function paint() {
+  const c = $('content');
+  if (S.tab === 'analysis') {
+    if (!S.active) { c.innerHTML = welcomeHTML(); return; }
+    c.innerHTML = renderAnalysis(S.active.analysis);
+  } else if (S.tab === 'qa') {
+    c.innerHTML = renderQA(); bindQA();
+  } else if (S.tab === 'compare') {
+    c.innerHTML = renderCompare(compareCache);
+  } else if (S.tab === 'litreview') {
+    c.innerHTML = renderLitReview();
+  }
+}
+
+function welcomeHTML() {
+  return `<div class="welcome">
+    <div class="w-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3b82d4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      <line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/>
+    </svg></div>
+    <h2>Upload a Research Paper to Begin</h2>
+    <p>Drop a PDF in the sidebar — GPT-4o mini will analyze it and extract full structured insights.</p>
+    <div class="feat-grid">
+      <div class="feat-card"><div class="ft">Summary &amp; Objective</div><div class="fd">Concise overview and core research goal.</div></div>
+      <div class="feat-card"><div class="ft">Methodology</div><div class="fd">Techniques, models, experimental design.</div></div>
+      <div class="feat-card"><div class="ft">Datasets &amp; Algorithms</div><div class="fd">Every dataset and algorithm referenced.</div></div>
+      <div class="feat-card"><div class="ft">Metrics &amp; Results</div><div class="fd">Evaluation scores in a clean table.</div></div>
+      <div class="feat-card"><div class="ft">Limitations &amp; Conclusions</div><div class="fd">Honest weaknesses and key findings.</div></div>
+      <div class="feat-card"><div class="ft">Q&amp;A + Compare</div><div class="fd">Ask questions and compare multiple papers.</div></div>
+    </div>
+  </div>`;
+}
+
+// ── Q&A binding ───────────────────────────────────────────────────────────────
+function bindQA() {
+  const inp = $('qaIn'), btn = $('qaBtn');
+  if (!inp || !btn) return;
+  async function doAsk() {
+    const q = inp.value.trim(); if (!q) return;
+    inp.value = ''; inp.disabled = true; btn.disabled = true;
+    S.qa.push({ role: 'user', text: q });
+    paint(); bindQA();
+    setStatus('busy', 'Thinking…');
+    try {
+      const fn = S.active?.name || S.papers[0]?.name;
+      const res = await apiAsk(fn, q);
+      S.qa.push({ role: 'ai', text: res.answer });
+      setStatus('ok', 'Done');
+    } catch(e) {
+      S.qa.push({ role: 'ai', text: '⚠ ' + e.message });
+      setStatus('err', 'Error');
+    }
+    paint(); bindQA();
+    const thread = $('qaThread');
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  }
+  btn.addEventListener('click', doAsk);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') doAsk(); });
+}
+
+// ── Paper list ────────────────────────────────────────────────────────────────
+function paintList() {
+  const list = $('paperList');
+  if (!S.papers.length) { list.innerHTML = '<div class="empty-msg">No papers uploaded yet.</div>'; return; }
+  list.innerHTML = S.papers.map(p =>
+    `<div class="paper-item ${S.active?.name===p.name?'active':''}" data-name="${p.name}">
+      <div class="pdf-badge">PDF</div>
+      <div class="paper-meta"><div class="paper-name" title="${p.name}">${p.name}</div><div class="paper-size">${fmt(p.size)}</div></div>
+      <button class="rm-btn" data-rm="${p.name}" title="Remove">&#x2715;</button>
+    </div>`
+  ).join('');
+  list.querySelectorAll('.paper-item').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target.closest('.rm-btn')) return;
+      S.active = S.papers.find(p => p.name === el.dataset.name);
+      S.tab = 'analysis';
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab==='analysis'));
+      paintList(); paint();
+    });
+  });
+  list.querySelectorAll('.rm-btn').forEach(b => {
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      const nm = b.dataset.rm;
+      S.papers = S.papers.filter(p => p.name !== nm);
+      if (S.active?.name === nm) S.active = S.papers[0] || null;
+      $('compareBtn').disabled = S.papers.length < 2;
+      compareCache = null;
+      paintList(); paint();
+      notify('Paper removed.');
+    });
+  });
+}
+
+// ── File upload handler ───────────────────────────────────────────────────────
+async function handleFiles(files) {
+  const pdfs = Array.from(files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  if (!pdfs.length) { notify('Please select PDF files only.'); return; }
+  for (const file of pdfs) {
+    if (S.papers.find(p => p.name === file.name)) { notify(`"${file.name}" already uploaded.`); continue; }
+    setStatus('busy', `Uploading & analyzing "${file.name}"…`);
+    try {
+      const analysis = await apiUpload(file);
+      const paper = { name: file.name, size: file.size, analysis };
+      S.papers.push(paper);
+      if (!S.active) S.active = paper;
+      $('compareBtn').disabled = S.papers.length < 2;
+      compareCache = null;
+      paintList(); paint();
+      setStatus('ok', `"${file.name}" analyzed.`);
+      notify(`"${file.name}" analyzed successfully.`);
+    } catch (e) {
+      setStatus('err', e.message);
+      notify(`Error: ${e.message}`);
+    }
+  }
+}
+
+// ── Tab binding ───────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    S.tab = t.dataset.tab;
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab===S.tab));
+    paint();
+  });
+});
+
+$('compareBtn').addEventListener('click', async () => {
+  if (S.papers.length < 2) return;
+  S.tab = 'compare';
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab==='compare'));
+  compareCache = null; paint();
+  setStatus('busy', 'Comparing papers…');
+  try {
+    compareCache = await apiCompare(S.papers.map(p => p.name));
+    setStatus('ok', 'Comparison ready.');
+  } catch(e) {
+    setStatus('err', e.message);
+    notify('Compare error: ' + e.message);
+    compareCache = { themes:'Error', differences: e.message, best_performing:'—', synthesis:'—' };
+  }
+  paint();
+});
+
+// ── Upload zone ───────────────────────────────────────────────────────────────
+const uz = $('uploadZone'), fi = $('fileInput');
+uz.addEventListener('click', () => fi.click());
+fi.addEventListener('change', e => { handleFiles(e.target.files); fi.value = ''; });
+uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag-over'); });
+uz.addEventListener('dragleave', () => uz.classList.remove('drag-over'));
+uz.addEventListener('drop', e => { e.preventDefault(); uz.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+paint();
+</script>
+</body>
+</html>
